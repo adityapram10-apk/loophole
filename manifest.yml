@@ -10,7 +10,8 @@ modules:
   rovo:agent:
     - key: loophole-agent
       name: Loophole
-      description: Finds the cases your written rules contradict or forget, and proves each one with an example.
+      description: Finds the cases your written rules contradict or forget, and proves
+        each one with an example.
       icon: resource:icons;loophole.svg
       prompt: resource:prompts;agent.md
       conversationStarters:
@@ -46,10 +47,7 @@ modules:
       name: Check the rules on a work item
       function: checkWorkItem
       actionVerb: GET
-      description: >
-        Reads the business rules written on a Jira work item, its linked work items and its linked
-        Confluence pages. Returns every pair of rules that contradict each other and every case no rule
-        covers, each with a concrete example that proves it. Call this before writing code for a work item.
+      description: 'Finds contradictions and undecided cases in the business rules on a Jira work item, its linked work items and linked Confluence pages, each with a proving example. Call this before writing code for a work item.'
       inputs:
         issueKey:
           title: Work item key
@@ -60,11 +58,7 @@ modules:
       name: Check rules given as text
       function: checkRules
       actionVerb: GET
-      description: >
-        Checks rules passed as text, one rule per line, written as "If <condition> and <condition>, then
-        <result> is <value>". Optional lines: "Otherwise, <result> is <value>", "<thing> can be a, b or c",
-        "<number> can be from 0 to 100", "Rule 2 overrides rule 1". Use it to check a draft, or rules you
-        rewrote from ordinary prose.
+      description: 'Checks rules given as text, one per line: "If <condition> and <condition>, then <result> is <value>" or "Otherwise, <result> is <value>". Use it for drafts, or for rules you rewrote from prose.'
       inputs:
         rules:
           title: Rules
@@ -75,9 +69,7 @@ modules:
       name: Get test cases for the rules
       function: getTestCases
       actionVerb: GET
-      description: >
-        Returns boundary test cases with expected results for the rules on a Jira work item. A case marked
-        UNDECIDED has no agreed answer yet and needs a person to decide.
+      description: 'Returns boundary test cases with expected results for the rules on a Jira work item. A case marked UNDECIDED has no agreed answer and needs a person to decide.'
       inputs:
         issueKey:
           title: Work item key
@@ -88,9 +80,7 @@ modules:
       name: Post questions or test cases as a comment
       function: postToWorkItem
       actionVerb: CREATE
-      description: >
-        Adds a Jira comment with the open questions or the test cases for a work item. Only call this after
-        the user has asked for the comment.
+      description: 'Adds a Jira comment with the open questions or the test cases for a work item. Only call this after the user has asked for the comment.'
       inputs:
         issueKey:
           title: Work item key
@@ -144,4 +134,4 @@ app:
       required: true
     confluence:
       required: false
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/c718f287-29e1-4646-82db-0a84dbe7c490
