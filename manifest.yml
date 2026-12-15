@@ -1,0 +1,147 @@
+modules:
+  jira:issuePanel:
+    - key: loophole-panel
+      resource: main
+      resolver:
+        function: panel
+      render: native
+      title: Loophole
+      icon: resource:icons;loophole.svg
+  rovo:agent:
+    - key: loophole-agent
+      name: Loophole
+      description: Finds the cases your written rules contradict or forget, and proves each one with an example.
+      icon: resource:icons;loophole.svg
+      prompt: resource:prompts;agent.md
+      conversationStarters:
+        - Do the rules on this work item contradict each other?
+        - Which cases did we forget to decide?
+        - Write test cases for the rules here
+      actions:
+        - check-work-item-rules
+        - check-rules-text
+        - get-rule-test-cases
+        - post-to-work-item
+      skills:
+        - spec-loopholes
+  rovo:skill:
+    - key: spec-loopholes
+      source:
+        dir: skills/spec-loopholes
+      dependencies:
+        tools:
+          - check-work-item-rules
+          - check-rules-text
+          - get-rule-test-cases
+  rovo:mcp:
+    - key: loophole-mcp
+      name: Loophole
+      tools:
+        - check-work-item-rules
+        - check-rules-text
+        - get-rule-test-cases
+        - post-to-work-item
+  action:
+    - key: check-work-item-rules
+      name: Check the rules on a work item
+      function: checkWorkItem
+      actionVerb: GET
+      description: >
+        Reads the business rules written on a Jira work item, its linked work items and its linked
+        Confluence pages. Returns every pair of rules that contradict each other and every case no rule
+        covers, each with a concrete example that proves it. Call this before writing code for a work item.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The Jira work item key, for example SHOP-12
+    - key: check-rules-text
+      name: Check rules given as text
+      function: checkRules
+      actionVerb: GET
+      description: >
+        Checks rules passed as text, one rule per line, written as "If <condition> and <condition>, then
+        <result> is <value>". Optional lines: "Otherwise, <result> is <value>", "<thing> can be a, b or c",
+        "<number> can be from 0 to 100", "Rule 2 overrides rule 1". Use it to check a draft, or rules you
+        rewrote from ordinary prose.
+      inputs:
+        rules:
+          title: Rules
+          type: string
+          required: true
+          description: The rules, one per line
+    - key: get-rule-test-cases
+      name: Get test cases for the rules
+      function: getTestCases
+      actionVerb: GET
+      description: >
+        Returns boundary test cases with expected results for the rules on a Jira work item. A case marked
+        UNDECIDED has no agreed answer yet and needs a person to decide.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The Jira work item key, for example SHOP-12
+    - key: post-to-work-item
+      name: Post questions or test cases as a comment
+      function: postToWorkItem
+      actionVerb: CREATE
+      description: >
+        Adds a Jira comment with the open questions or the test cases for a work item. Only call this after
+        the user has asked for the comment.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The Jira work item key, for example SHOP-12
+        what:
+          title: What to post
+          type: string
+          required: true
+          description: Either "questions" or "tests"
+  function:
+    - key: panel
+      handler: index.panel
+    - key: checkWorkItem
+      handler: index.checkWorkItem
+    - key: checkRules
+      handler: index.checkRules
+    - key: getTestCases
+      handler: index.getTestCases
+    - key: postToWorkItem
+      handler: index.postToWorkItem
+resources:
+  - key: main
+    path: src/frontend/index.tsx
+  - key: icons
+    path: static/icons
+  - key: prompts
+    path: static/prompts
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+app:
+  rovo:
+    tag: loophole
+    description: Find contradictions and undecided cases in written business rules
+    keywords:
+      - business-rules
+      - requirements
+      - test-cases
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
