@@ -40,16 +40,29 @@ const issueSource = (issue: Issue, site: string): SourceText => ({
   text: issueDocs(issue).map(adfToText).join('\n'),
 });
 
-/** Page ids from links, but only for links that point at this site. */
-export function pageIds(urls: string[], site: string): string[] {
+/** Confluence's short "copy link" form (/wiki/x/D4AB) is the page id as little-endian bytes in base64. */
+function shortLinkId(code: string): string | null {
+  if (!/^[\w-]{1,16}$/.test(code)) return null;
+  const bytes = Buffer.from(code.replace(/-/g, '/').replace(/_/g, '+').padEnd(Math.ceil(code.length / 4) * 4, 'A'), 'base64');
+  const id = [...bytes].reduceRight((n, b) => n * 256n + BigInt(b), 0n);
+  return id > 0n ? String(id) : null;
+}
+
+/** Page ids from links, but only for links that point at this site. A Confluence link with no readable id is returned in `unknown`, never dropped. */
+export function pageLinks(urls: string[], site: string): { ids: string[]; unknown: string[] } {
+  const ids = new Set<string>(), unknown = new Set<string>();
   const host = site ? new URL(site).host : '';
-  return urls.flatMap((u) => {
+  for (const u of urls) {
     let url: URL;
-    try { url = new URL(u, site || undefined); } catch { return []; }
-    if (!host || url.host !== host) return [];
-    const id = /\/wiki\/.*\/pages\/(?:edit-v2\/)?(\d+)/.exec(url.pathname)?.[1] ?? url.searchParams.get('pageId');
-    return id && /^\d+$/.test(id) ? [id] : [];
-  });
+    try { url = new URL(u, site || undefined); } catch { continue; }
+    if (!url.pathname.startsWith('/wiki/')) continue;
+    if (!host || url.host !== host) { unknown.add(url.host); continue; }
+    const short = /^\/wiki\/x\/([^/]+)/.exec(url.pathname)?.[1];
+    const id = /\/pages\/(?:edit-v2\/|edit\/)?(\d+)/.exec(url.pathname)?.[1] ?? url.searchParams.get('pageId') ?? (short ? shortLinkId(short) : null);
+    if (id && /^\d+$/.test(id)) ids.add(id);
+    else if (/\/(?:pages|x|display)\//.test(url.pathname)) unknown.add(url.pathname);
+  }
+  return { ids: [...ids], unknown: [...unknown] };
 }
 
 interface Edge { node?: { __typename?: string; id?: string } }
@@ -91,7 +104,9 @@ export async function gather(key: string, cloudId: string | undefined, knownSite
   const remote = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.key}/remotelink`, { headers: { Accept: 'application/json' } });
   const remoteUrls = remote.ok ? ((await remote.json()) as { object?: { url?: string } }[]).flatMap((l) => l.object?.url ?? []) : [];
   if (!remote.ok) notRead.push({ title: 'Linked Confluence pages', reason: `Jira returned status ${remote.status}` });
-  const pages = new Set(pageIds([...remoteUrls, ...[issue, ...others].flatMap((i) => issueDocs(i).flatMap(adfLinks))], site));
+  const linked = pageLinks([...remoteUrls, ...[issue, ...others].flatMap((i) => issueDocs(i).flatMap(adfLinks))], site);
+  linked.unknown.forEach((u) => notRead.push({ title: `A Confluence link (${u})`, reason: u.startsWith('/') ? 'it does not lead to a page Loophole can open' : 'it is on another site' }));
+  const pages = new Set(linked.ids);
 
   // A spec page often points at the policy page that really owns the rule.
   let usedGraph = fromGraph !== null;
@@ -106,6 +121,9 @@ export async function gather(key: string, cloudId: string | undefined, knownSite
   const pageList = [...pages];
   if (pageList.length > MAX_PAGES) notRead.push({ title: `${pageList.length - MAX_PAGES} more Confluence pages`, reason: `only the first ${MAX_PAGES} are read` });
   const docs = await Promise.all(pageList.slice(0, MAX_PAGES).map((id) => readPage(id, site, notRead)));
+
+  // Counts only, so a support log never holds anything a person wrote.
+  console.log(`loophole: related=${others.length} links=${linked.ids.length} unknown=${linked.unknown.length} pages=${pageList.length} read=${docs.filter(Boolean).length} empty=${docs.filter((d) => d && !d.text.trim()).length} graph=${usedGraph}`);
 
   return {
     key: issue.key, summary: String(issue.fields.summary ?? ''), usedGraph, notRead,

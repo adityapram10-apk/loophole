@@ -78,11 +78,11 @@ function NotChecked({ v }: { v: View }) {
 
 function Summary({ v }: { v: View }) {
   const open = v.findings.filter(isOpen).length, partial = v.unread.length + v.notRead.length + v.skipped.length > 0;
-  const places = v.sources.filter((s) => s.rules > 0).length;
   return (
     <Stack space="space.050">
       <Heading size="medium">{open ? plural(open, 'open question') : partial ? 'No loopholes in what could be read' : 'No loopholes found'}</Heading>
-      <Text color="color.text.subtle">{`${plural(v.rules.length, 'rule')} from ${plural(places, 'place')}. All ${plural(v.casesChecked, 'distinct case')} checked.`}</Text>
+      <Text color="color.text.subtle">{`${plural(v.rules.length, 'rule')}, ${plural(v.casesChecked, 'distinct case')}, every one checked.`}</Text>
+      <Text size="small" color="color.text.subtlest">{`Read: ${v.sources.slice(0, 4).map((s) => `${s.title} (${s.rules ? plural(s.rules, 'rule') : 'no rules found'})`).join(', ')}${v.sources.length > 4 ? `, and ${v.sources.length - 4} more` : ''}`}</Text>
     </Stack>
   );
 }

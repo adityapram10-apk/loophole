@@ -28,7 +28,7 @@ vi.mock('@forge/api', () => ({
 
 import { checkIssue, checkText, postComment, saveDecision, undoDecision } from '../src/forge/service';
 import { adfToText, type AdfNode } from '../src/forge/adf';
-import { pageIds } from '../src/forge/context';
+import { pageLinks } from '../src/forge/context';
 import { checkWorkItem } from '../src/index';
 import { SAMPLE } from '../src/sample';
 
@@ -71,7 +71,21 @@ describe('gathering rules', () => {
     expect(r).toMatchObject({ ok: true, data: { status: 'NO_LOOPHOLES_IN_WHAT_WAS_READ', notChecked: { sources: [{ title: 'A linked Confluence page' }] } } });
   });
   it('only follows page links on the same site', () => {
-    expect(pageIds(['https://evil.example/wiki/spaces/P/pages/1/x', 'https://acme.atlassian.net/wiki/spaces/P/pages/2/x', 'not a url', 'https://acme.atlassian.net/wiki/pages/viewpage.action?pageId=3'], SITE.siteUrl)).toEqual(['2', '3']);
+    expect(pageLinks(['https://evil.example/wiki/spaces/P/pages/1/x', 'https://acme.atlassian.net/wiki/spaces/P/pages/2/x', 'not a url', 'https://acme.atlassian.net/wiki/pages/viewpage.action?pageId=3'], SITE.siteUrl)).toEqual({ ids: ['2', '3'], unknown: ['evil.example'] });
+  });
+  it('reads the short link that the Confluence copy button gives', () => {
+    expect(pageLinks(['https://acme.atlassian.net/wiki/x/D4AB?atlOrigin=abc'], SITE.siteUrl).ids).toEqual(['98319']);
+    for (const id of [1n, 131073n, 65999n, 4259841n, 16711935n, 99999999999n, 4194303999n]) {
+      const bytes: number[] = [];
+      for (let n = id; n > 0n; n /= 256n) bytes.push(Number(n % 256n));
+      while (bytes.length < 8) bytes.push(0);
+      const code = Buffer.from(bytes).toString('base64').replace(/=+$/, '').replace(/A+$/, '').replace(/\//g, '-').replace(/\+/g, '_');
+      expect(pageLinks([`https://acme.atlassian.net/wiki/x/${code}`], SITE.siteUrl).ids).toEqual([String(id)]);
+    }
+  });
+  it('reports a Confluence link it cannot resolve', async () => {
+    issue('1', 'SHOP-1', { type: 'doc', content: [...adf('If age is at least 18, entry is allowed', 'Otherwise, entry is denied').content!, { type: 'paragraph', content: [{ type: 'inlineCard', attrs: { url: 'https://acme.atlassian.net/wiki/display/P/Policy' } }] }] });
+    expect((await checkIssue('SHOP-1', SITE)).notRead).toMatchObject([{ reason: 'it does not lead to a page Loophole can open' }]);
   });
   it.each(['', 'SHOP', '../admin', 'SHOP-1/../../x'])('refuses a bad key: %s', async (k) => {
     await expect(checkIssue(k, SITE)).rejects.toThrow('not a Jira work item key');

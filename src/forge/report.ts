@@ -9,10 +9,9 @@ export const caseText = (set: RuleSet, point: Point): string =>
 const resultOf = (set: RuleSet, id: string, field: string) => set.rules.find((r) => r.id === id)!.outcomes.find((o) => o.field === field)!.value;
 
 export function headline(set: RuleSet, f: Finding): string {
-  const at = f.example ? caseText(set, f.example) : '';
   switch (f.kind) {
     case 'conflict': return `Is ${f.field} ${f.ruleIds.map((id) => resultOf(set, id, f.field)).join(' or ')}? Two rules disagree.`;
-    case 'gap': return f.boundary ? `Nobody decided ${f.field} at the exact limit (${at}).` : `Nobody decided ${f.field} for this case.`;
+    case 'gap': return f.boundary && f.regions.length ? `Nobody decided ${f.field} when ${f.regions.slice(0, 2).join(', or ')}.` : `Nobody decided ${f.field} for this case.`;
     case 'dead': return `A rule for ${f.field} never takes effect.`;
     case 'redundant': return `A rule for ${f.field} repeats another one.`;
   }
