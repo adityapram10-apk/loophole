@@ -96,11 +96,6 @@ export async function gather(key: string, cloudId: string | undefined, knownSite
   const related = new Set<string>(links.flatMap((l) => [l.inwardIssue?.id, l.outwardIssue?.id]).filter((x): x is string => Boolean(x)));
   const parent = (issue.fields.parent as { id?: string } | undefined)?.id;
   if (parent) related.add(parent);
-  const fromGraph = cloudId ? await graph(
-    `query loophole_related($id: ID!) { result: jiraWorkItemHierarchy(id: $id, kinds: [PARENT, BLOCKS, BLOCKED_BY, LINKED], first: 25) { edges { node { __typename ... on JiraWorkItem { id } } } } }`,
-    { id: `ari:cloud:jira:${cloudId}:issue/${issue.id}` },
-  ) : null;
-  tail(fromGraph).forEach((id) => related.add(id));
   related.delete(issue.id);
 
   const ids = [...related];
@@ -118,13 +113,13 @@ export async function gather(key: string, cloudId: string | undefined, knownSite
   const pages = new Set(linked.ids);
 
   // A spec page often points at the policy page that really owns the rule.
-  let usedGraph = fromGraph !== null;
+  let usedGraph = false;
   if (cloudId) {
     const next = await Promise.all([...pages].slice(0, 5).map((id) => graph(
       `query loophole_pages($id: ID!) { result: confluencePageLinkedConfluencePages(id: $id, first: 10) { edges { node { __typename ... on ConfluencePage { id } } } } }`,
       { id: `ari:cloud:confluence:${cloudId}:page/${id}` },
     )));
-    usedGraph ||= next.some((x) => x !== null);
+    usedGraph = next.some((x) => x !== null);
     next.flatMap(tail).forEach((id) => pages.add(id));
   }
   const pageList = [...pages];

@@ -28,7 +28,7 @@ Someone picks the answer in the panel, and Loophole writes the boundary test cas
 | Rovo agent | Answers questions about the rules, and rewrites prose into checkable rules for you to confirm |
 | `rovo:mcp` tools | Let a coding agent ask for contradictions and test cases before it writes code |
 | `rovo:skill` | Tells agents to stop and ask when a rule is undecided |
-| Teamwork Graph | Finds related work items, and policy pages that a linked spec page points to |
+| Teamwork Graph | Finds the policy pages that a linked spec page points to |
 
 ## How it works
 
@@ -36,8 +36,7 @@ Someone picks the answer in the panel, and Loophole writes the boundary test cas
 flowchart LR
   J[Jira work item and links] --> R[Rule reader]
   C[Confluence pages] --> R
-  T[Teamwork Graph] --> J
-  T --> C
+  T[Teamwork Graph] --> C
   R --> E[Case engine]
   E --> P[Jira panel]
   E --> A[Rovo agent]
