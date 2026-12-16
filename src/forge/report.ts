@@ -7,10 +7,11 @@ export const caseText = (set: RuleSet, point: Point): string =>
   Object.entries(point).map(([a, v]) => `${a}: ${formatValue(v, set.domains[a])}`).join(', ') || 'any case';
 
 const resultOf = (set: RuleSet, id: string, field: string) => set.rules.find((r) => r.id === id)!.outcomes.find((o) => o.field === field)!.value;
+const say = (set: RuleSet, value: string) => set.spelling[value] ?? value;
 
 export function headline(set: RuleSet, f: Finding): string {
   switch (f.kind) {
-    case 'conflict': return `Is ${f.field} ${f.ruleIds.map((id) => resultOf(set, id, f.field)).join(' or ')}? Two rules disagree.`;
+    case 'conflict': return `Is ${f.field} ${f.ruleIds.map((id) => say(set, resultOf(set, id, f.field))).join(' or ')}? Two rules disagree.`;
     case 'gap': return f.boundary && f.regions.length ? `Nobody decided ${f.field} when ${f.regions.slice(0, 2).join(', or ')}.` : `Nobody decided ${f.field} for this case.`;
     case 'dead': return `A rule for ${f.field} never takes effect.`;
     case 'redundant': return `A rule for ${f.field} repeats another one.`;
@@ -39,9 +40,9 @@ export function view(set: RuleSet, a: Analysis, g: Pick<Gathered, 'key' | 'notRe
     rules: set.rules.map((r) => ({ id: r.id, text: r.text, source: r.source.title, url: r.source.url })),
     findings: a.findings.map((f) => ({
       ...f, headline: headline(set, f), caseText: f.example ? caseText(set, f.example) : '',
-      choices: f.kind === 'gap' ? [...new Set(set.rules.flatMap((r) => r.outcomes.filter((o) => o.field === f.field).map((o) => o.value)))] : [],
+      choices: f.kind === 'gap' ? [...new Set(set.rules.flatMap((r) => r.outcomes.filter((o) => o.field === f.field).map((o) => say(set, o.value))))] : [],
     })),
-    tests: a.tests.map((t) => ({ ...t, caseText: caseText(set, t.input) })),
+    tests: a.tests.map((t) => ({ ...t, expected: t.expected === null ? null : say(set, t.expected), caseText: caseText(set, t.input) })),
     unread: set.unread.map((u) => ({ text: u.text, reason: u.reason, source: u.source.title })),
     notRead: g.notRead, skipped: a.skipped, assumptions: set.assumptions, casesChecked: a.casesChecked,
     sources: g.sources.map((s) => ({ title: s.title, url: s.url, rules: set.rules.filter((r) => r.source.id === s.id).length })),

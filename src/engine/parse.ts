@@ -21,8 +21,8 @@ const OP_WORDS =
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
-const name = (s: string) => clean(s).toLowerCase().replace(/^(?:the|a|an|their|its)\s+/, '').replace(/^["'“]|["'”]$/g, '');
-const literal = (s: string) => name(s).replace(/[.;]$/, '').replace(/^true$/, 'yes').replace(/^false$/, 'no');
+const typed = (s: string) => clean(s).replace(/^(?:the|a|an|their|its)\s+/i, '').replace(/^["'“]|["'”]$/g, '');
+const name = (s: string) => typed(s).toLowerCase();
 
 interface Num { value: number; unit: string }
 function parseNum(s: string): Num | null {
@@ -37,6 +37,7 @@ class Reader {
   values = new Map<string, Set<string>>();
   declared = new Map<string, { values: string[] } | { min: number; max: number }>();
   assumptions = new Set<string>();
+  spelling: Record<string, string> = Object.create(null);
 
   /** Reads are staged, so a line that fails halfway leaves nothing behind. */
   private staged: (() => void)[] = [];
@@ -45,6 +46,12 @@ class Reader {
   begin() { this.staged = []; this.stagedKind.clear(); this.stagedUnit.clear(); }
   commit() { for (const f of this.staged) f(); this.begin(); }
 
+  literal(s: string): string {
+    const shown = typed(s).replace(/[.;]$/, ''), key = shown.toLowerCase();
+    if (key === 'true' || key === 'false') return key === 'true' ? 'yes' : 'no';
+    this.staged.push(() => { this.spelling[key] ??= shown; });
+    return key;
+  }
   private kindOf(attr: string) {
     if (this.stagedKind.has(attr)) return this.stagedKind.get(attr);
     if (this.thresholds.has(attr)) return 'num';
@@ -102,7 +109,7 @@ class Reader {
       const attr = name(m[1]!), n = parseNum(m[3]!), negated = Boolean(m[2]) || /!=/.test(s);
       if (n) return { kind: 'num', attr, op: negated ? '!=' : '=', value: this.num(attr, n) };
       if (new RegExp(`(?:^|\\s)(?:${OP_WORDS})(?:\\s|$)`, 'i').test(m[3]!)) return null;
-      return { kind: 'enum', attr, values: this.enum(attr, [literal(m[3]!)]), negated };
+      return { kind: 'enum', attr, values: this.enum(attr, [this.literal(m[3]!)]), negated };
     }
     m = /^(.+?) (has|have|does not have|doesn't have) (no |a |an |any )?(.+)$/i.exec(s);
     if (m) {
@@ -138,7 +145,7 @@ class Reader {
       if (!atom) {
         // "country is US, Canada or Mexico": a bare word continues the list before it.
         if (i > 0 && join !== 'and' && prev?.kind === 'enum' && /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(text)) {
-          prev.values.push(...this.enum(prev.attr, [literal(text)]));
+          prev.values.push(...this.enum(prev.attr, [this.literal(text)]));
           continue;
         }
         throw new ReadError(`could not read the condition "${text}"`);
@@ -153,11 +160,11 @@ class Reader {
   }
 }
 
-function outcomes(raw: string): { field: string; value: string }[] {
+function outcomes(raw: string, r: Reader): { field: string; value: string }[] {
   const one = (s: string) => {
     const m = /^(.+?)\s+(?:is|are|=|must be|should be|will be|becomes|costs?)\s+(.+)$/i.exec(clean(s).replace(/[.;]$/, ''));
     if (!m || /^(?:if|when|it|this|that|there|then)\b/i.test(m[1]!)) return null;
-    return { field: name(m[1]!), value: literal(m[2]!) };
+    return { field: name(m[1]!), value: r.literal(m[2]!) };
   };
   const parts = raw.split(/\s+and\s+/i).map(one);
   const list = parts.every((p) => p) ? parts : [one(raw)];
@@ -182,7 +189,7 @@ function readLine(text: string, r: Reader): Line {
   if (m) return { type: 'override', winner: Number(m[1]), loser: Number(m[2]) };
 
   m = /^(?:otherwise|in all other cases|in any other case|by default)[,:]?\s+(.+)$/i.exec(body);
-  if (m) return { type: 'rule', label: tag, when: null, outcomes: outcomes(m[1]!) };
+  if (m) return { type: 'rule', label: tag, when: null, outcomes: outcomes(m[1]!, r) };
 
   m = /^(?:if|when)\s+(.+)$/i.exec(body);
   if (m) {
@@ -193,7 +200,7 @@ function readLine(text: string, r: Reader): Line {
     for (const c of cuts.length ? cuts.slice(0, 1) : commas) {
       try {
         r.begin();
-        const out = outcomes(rest.slice(c.index + c[0].length));
+        const out = outcomes(rest.slice(c.index + c[0].length), r);
         return { type: 'rule', label: tag, when: r.condition(rest.slice(0, c.index)), outcomes: out };
       } catch (e) { failure = e; }
     }
@@ -209,13 +216,13 @@ function readLine(text: string, r: Reader): Line {
   }
   m = /^(.+?) can (?:only )?be (?:one of:? |either )?(.+)$/i.exec(body);
   if (m && /,|\sor\s/i.test(m[2]!)) {
-    const attr = name(m[1]!), vals = m[2]!.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map(literal).filter(Boolean);
+    const attr = name(m[1]!), vals = m[2]!.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map((v) => r.literal(v)).filter(Boolean);
     r.enum(attr, vals); r.declare(attr, { values: [...new Set(vals)] });
     return { type: 'declaration' };
   }
 
   m = /^(.+?),?\s+(?:if|when)\s+(.+)$/i.exec(body);
-  if (m) return { type: 'rule', label: tag, outcomes: outcomes(m[1]!), when: r.condition(m[2]!) };
+  if (m) return { type: 'rule', label: tag, outcomes: outcomes(m[1]!, r), when: r.condition(m[2]!) };
 
   if (/\b(?:unless|must|only if|always|never|at least|at most|no more than|required|not allowed|except)\b/i.test(body)) {
     throw new ReadError('looks like a rule; start it with "If" and end it with "<something> is <value>"');
@@ -256,7 +263,7 @@ export function parseRules(sources: SourceText[]): RuleSet {
     }
     rules.push(...local);
   }
-  return { rules, overrides, unread, ...domains(r) };
+  return { rules, overrides, unread, spelling: r.spelling, ...domains(r) };
 }
 
 function domains(r: Reader): { domains: Record<string, Domain>; assumptions: string[] } {
@@ -280,7 +287,7 @@ function domains(r: Reader): { domains: Record<string, Domain>; assumptions: str
       if (extra.length) notes.push(`"${attr}" is also given as ${extra.join(', ')}, which is not in its list of possible values.`);
     }
     if (!d && !yesNo) notes.push(`"${attr}" can also be something the rules do not mention.`);
-    out[attr] = { kind: 'enum', attr, values: yesNo ? ['yes', 'no'] : values, open: !d && !yesNo };
+    out[attr] = { kind: 'enum', attr, values: yesNo ? ['yes', 'no'] : values, open: !d && !yesNo, spelling: r.spelling };
   }
   const names = Object.keys(out), key = (s: string) => s.split(/[\s_-]+/).map((w) => w.replace(/s$/, '')).sort().join(' ');
   names.forEach((a, i) => names.slice(i + 1).forEach((b) => {

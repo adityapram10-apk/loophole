@@ -22,7 +22,7 @@ vi.mock('@forge/api', () => ({
       return reply(jira.get(p));
     },
     requestConfluence: async (path: string) => reply(wiki.get(path.split('?')[0]!)),
-    requestTeamworkGraph: async (q: string) => { if (!graphReply) throw new Error('no graph'); return reply({ status: 200, body: graphReply(q) }); },
+    requestTeamworkGraph: async (q: string, _v: unknown, op?: string) => { if (!op || !q.startsWith(`query ${op}(`)) return reply({ status: 200, body: { data: null, errors: [{ message: 'You must set an operation name' }] } }); if (!graphReply) throw new Error('no graph'); return reply({ status: 200, body: graphReply(q) }); },
   }) },
 }));
 
@@ -50,7 +50,7 @@ describe('gathering rules', () => {
     page('77', 'Shipping policy', adf('If destination is Alaska or Hawaii, shipping is $25'));
     const v = await checkIssue('SHOP-1', SITE);
     expect(v.findings).toHaveLength(1);
-    expect(v.findings[0]).toMatchObject({ kind: 'conflict', caseText: 'order total: $100, destination: alaska' });
+    expect(v.findings[0]).toMatchObject({ kind: 'conflict', caseText: 'order total: $100, destination: Alaska' });
     expect(v.rules.map((r) => r.source)).toContain('Shipping policy');
     expect(v.usedGraph).toBe(false);
   });
@@ -153,8 +153,16 @@ it('writes a narrow rule for a gap, not a blanket "otherwise"', async () => {
   issue('1', 'SHOP-1', adf(...SAMPLE.split('\n')));
   const f = (await checkIssue('SHOP-1', SITE)).findings.find((x) => x.kind === 'gap')!;
   const v = await saveDecision('SHOP-1', { kind: 'gap', field: f.field, caseText: f.caseText, value: 'free' }, 'me', SITE);
-  expect(v.rules.at(-1)!.text).toBe('If order total is exactly $100 and destination is not alaska or hawaii, then shipping is free');
+  expect(v.rules.at(-1)!.text).toBe('If order total is exactly $100 and destination is not Alaska or Hawaii, then shipping is free');
   expect(v.findings.some((x) => x.kind === 'gap')).toBe(false);
+});
+
+it('shows words as they were typed and asks about the first rules first', async () => {
+  issue('1', 'SHOP-1', adf(...SAMPLE.split('\n')));
+  const v = await checkIssue('SHOP-1', SITE);
+  expect(v.findings[0]).toMatchObject({ headline: 'Is shipping free or $25? Two rules disagree.', ruleIds: ['R1', 'R4'] });
+  expect(v.findings[0]!.caseText).toContain('destination: Alaska');
+  expect(checkText('If country is US, currency is USD\nIf country is us, currency is EUR').findings[0]).toMatchObject({ headline: 'Is currency USD or EUR? Two rules disagree.', caseText: 'country: US' });
 });
 
 describe('comments', () => {

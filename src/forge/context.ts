@@ -66,13 +66,22 @@ export function pageLinks(urls: string[], site: string): { ids: string[]; unknow
 }
 
 interface Edge { node?: { __typename?: string; id?: string } }
+/** Teamwork Graph answers 200 even when a query fails, so only data without errors counts as an answer. */
 async function graph(query: string, variables: Record<string, unknown>): Promise<Edge[] | null> {
   try {
-    const res = await api.asUser().requestTeamworkGraph(query, variables);
-    if (!res.ok) return null;
-    const body = (await res.json()) as { data?: { result?: { edges?: Edge[] } | null } };
-    return body.data?.result?.edges ?? null;
-  } catch { return null; }
+    const operation = /^query (\w+)/.exec(query)?.[1];
+    const res = await api.asUser().requestTeamworkGraph(query, variables, operation);
+    const body = (await res.json()) as { data?: { result?: { edges?: Edge[] } | null }; errors?: { message?: string; extensions?: { classification?: string } }[] };
+    const failed = body.errors?.[0];
+    if (!res.ok || failed || !body.data?.result) {
+      console.warn(`loophole: ${operation} failed, status=${res.status} ${failed?.extensions?.classification ?? ''} ${String(failed?.message ?? 'no data').slice(0, 200)}`);
+      return null;
+    }
+    return body.data.result.edges ?? [];
+  } catch (e) {
+    console.warn(`loophole: graph request failed, ${e instanceof Error ? e.name : typeof e}`);
+    return null;
+  }
 }
 const tail = (edges: Edge[] | null) => (edges ?? []).flatMap((e) => /\/(\d+)$/.exec(e.node?.id ?? '')?.[1] ?? []);
 

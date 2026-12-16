@@ -26,12 +26,14 @@ export interface Unread { source: Source; text: string; reason: string }
 
 export type Domain =
   | { kind: 'num'; attr: string; thresholds: number[]; step: number; min: number | null; max: number | null; unit: string }
-  | { kind: 'enum'; attr: string; values: string[]; open: boolean };
+  | { kind: 'enum'; attr: string; values: string[]; open: boolean; spelling: Record<string, string> };
 
 export interface RuleSet {
   rules: Rule[];
   overrides: Override[];
   domains: Record<string, Domain>;
+  /** How each word was first written. Rules are compared in lower case but shown as typed. */
+  spelling: Record<string, string>;
   unread: Unread[];
   assumptions: string[];
 }

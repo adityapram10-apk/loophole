@@ -66,8 +66,10 @@ export function cellsOf(d: Domain): Cell[] {
   return cells;
 }
 
+const shown = (v: string, d: { spelling: Record<string, string> }) => d.spelling[v] ?? v;
+
 export function formatValue(v: number | string, d?: Domain): string {
-  if (v === OTHER && d?.kind === 'enum' && d.values.length === 1) return `not ${d.values[0]}`;
+  if (d?.kind === 'enum') return v === OTHER && d.values.length === 1 ? `not ${shown(d.values[0]!, d)}` : shown(String(v), d);
   if (typeof v === 'string' || d?.kind !== 'num') return String(v);
   const text = /[$€£]/.test(d.unit) && !Number.isInteger(v) ? v.toFixed(2) : String(v);
   if (/[$€£]/.test(d.unit)) return v < 0 ? `-${d.unit}${text.slice(1)}` : d.unit + text;
@@ -77,7 +79,7 @@ export function formatValue(v: number | string, d?: Domain): string {
 function describe(picks: number[], cells: Cell[], d: Domain): string | null {
   if (picks.length === cells.length) return null;
   if (d.kind === 'enum') {
-    const names = (idx: number[]) => idx.map((i) => cells[i]!.rep).join(' or ');
+    const names = (idx: number[]) => idx.map((i) => shown(String(cells[i]!.rep), d)).join(' or ');
     if (!d.open || !picks.includes(cells.length - 1)) return `${d.attr} is ${names(picks)}`;
     return `${d.attr} is not ${names(cells.map((_, i) => i).filter((i) => !picks.includes(i)))}`;
   }
@@ -133,7 +135,9 @@ export function analyze(set: RuleSet): Analysis {
   const fields = [...new Set(set.rules.flatMap((r) => r.outcomes.map((o) => o.field)))];
   for (const field of fields) analyzeField(set, field, out);
   const rank = { conflict: 0, gap: 1, dead: 2, redundant: 3 };
-  out.findings.sort((a, b) => rank[a.kind] - rank[b.kind]);
+  // Within a kind, follow the order the rules were written in.
+  const order = (f: Finding) => f.ruleIds.reduce((n, id) => n * 10_000 + set.rules.findIndex((r) => r.id === id), 0);
+  out.findings.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.kind === 'conflict' ? order(a) - order(b) : 0));
   out.findings.forEach((f, i) => { f.id = `F${i + 1}`; });
   return out;
 }

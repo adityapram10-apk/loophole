@@ -33,10 +33,10 @@ function Question({ v, f, busy, decide }: { v: View; f: Finding; busy: boolean; 
   return (
     <Box xcss={card}>
       <Stack space="space.150">
-        <Inline space="space.100" alignBlock="center">
+        <Stack space="space.075" alignInline="start">
           <Lozenge appearance={f.kind === 'conflict' ? 'removed' : isOpen(f) ? 'moved' : 'default'}>{{ conflict: 'Contradiction', gap: 'Undecided', dead: 'No effect', redundant: 'Repeated' }[f.kind]}</Lozenge>
           <Heading size="small">{f.headline}</Heading>
-        </Inline>
+        </Stack>
         {f.caseText && !(f.kind === 'gap' && f.boundary) ? <Text>For example, <Strong>{f.caseText}</Strong></Text> : null}
         {f.ruleIds.map((id) => (
           <Inline key={id} space="space.200" alignBlock="center" spread="space-between">
