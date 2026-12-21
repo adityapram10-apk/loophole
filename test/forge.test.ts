@@ -64,6 +64,17 @@ describe('gathering rules', () => {
     expect(v.usedGraph).toBe(true);
     expect(v.findings).toMatchObject([{ kind: 'conflict' }]);
   });
+  it('retries Teamwork Graph when Atlassian says to try again', async () => {
+    issue('1', 'SHOP-1', adf('If age is at least 18, entry is allowed', 'Otherwise, entry is denied'));
+    jira.set('/rest/api/3/issue/SHOP-1/remotelink', { status: 200, body: [{ object: { url: 'https://acme.atlassian.net/wiki/spaces/P/pages/77/Spec' } }] });
+    page('77', 'Spec', adf('See the policy.'));
+    page('88', 'Policy', adf('If guest is banned, entry is denied'));
+    let calls = 0;
+    graphReply = () => (++calls === 1 ? { data: null, errors: [{ message: 'Permission checks are temporarily unavailable. Please retry after a short delay.' }] } : { data: { result: { edges: [{ node: { id: 'ari:cloud:confluence:c1:page/88' } }] } } });
+    const v = await checkIssue('SHOP-1', SITE);
+    expect(calls).toBe(2);
+    expect(v.findings).toMatchObject([{ kind: 'conflict' }]);
+  });
   it('says which pages it could not read instead of reporting a clean result', async () => {
     issue('1', 'SHOP-1', adf('If age is at least 18, entry is allowed', 'Otherwise, entry is denied'));
     jira.set('/rest/api/3/issue/SHOP-1/remotelink', { status: 200, body: [{ object: { url: 'https://acme.atlassian.net/wiki/spaces/P/pages/99/Secret' } }] });
