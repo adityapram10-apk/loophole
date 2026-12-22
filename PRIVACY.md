@@ -8,7 +8,7 @@ When a person opens the Loophole panel or asks the Loophole agent, the app reads
 
 ## What it stores
 
-When someone settles a question, the decision is saved as a property on that Jira work item, inside Jira. It holds the rule text and the Atlassian account ID of the person who decided. Nothing is stored anywhere else. Deleting the work item, or uninstalling the app, removes it.
+When someone settles a question, the decision is saved as a property on that Jira work item, inside Jira. It holds the rule text and the Atlassian account ID of the person who decided. Nothing is stored anywhere else. Deleting the work item removes it, and "Undo last decision" in the panel removes the latest one.
 
 ## Logs
 
