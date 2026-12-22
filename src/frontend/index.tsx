@@ -187,9 +187,9 @@ function App() {
       {v.staleDecisions ? <SectionMessage appearance="warning"><Text>{`${plural(v.staleDecisions, 'earlier decision')} no longer applies because a rule was edited.`}</Text></SectionMessage> : null}
       {v.rules.length ? (
         <ButtonGroup label="Actions">
-          {open ? <Button isDisabled={busy} onClick={() => post('questions')}>Post questions as a comment</Button> : null}
-          <Button isDisabled={busy} onClick={() => post('tests')}>Post test cases as a comment</Button>
-          {v.decisions ? <Button isDisabled={busy} onClick={() => act('undo')}>Undo last decision</Button> : null}
+          {open ? <Button isDisabled={busy} onClick={() => post('questions')}>Post questions</Button> : null}
+          <Button isDisabled={busy} onClick={() => post('tests')}>Post test cases</Button>
+          {v.decisions ? <Button isDisabled={busy} onClick={() => act('undo')}>Undo decision</Button> : null}
           <Button appearance="subtle" isDisabled={busy} onClick={() => act('check')}>Check again</Button>
         </ButtonGroup>
       ) : <ButtonGroup><Button isDisabled={busy} onClick={() => act('check')}>Check again</Button></ButtonGroup>}

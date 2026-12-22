@@ -31,9 +31,9 @@ Expected result: **4 open questions** from 4 rules and 2 sources. For example, a
 Then try:
 
 - **This one wins** or a price button: the decision is saved on the work item, and the check runs again.
-- **Undo last decision** removes it.
+- **Undo decision** removes the latest one.
 - **Test cases** tab: boundary tests with expected results. Cases still undecided are marked.
-- **Post questions as a comment** or **Post test cases as a comment**: adds a Jira comment.
+- **Post questions** or **Post test cases**: adds them to the work item as a Jira comment.
 
 ## 4. Rovo agent
 

@@ -69,7 +69,8 @@ export function cellsOf(d: Domain): Cell[] {
 const shown = (v: string, d: { spelling: Record<string, string> }) => d.spelling[v] ?? v;
 
 export function formatValue(v: number | string, d?: Domain): string {
-  if (d?.kind === 'enum') return v === OTHER && d.values.length === 1 ? `not ${shown(d.values[0]!, d)}` : shown(String(v), d);
+  // "Anything else" reads better as what it is not: "not Alaska or Hawaii".
+  if (d?.kind === 'enum') return v === OTHER ? `not ${d.values.map((x) => shown(x, d)).join(' or ')}` : shown(String(v), d);
   if (typeof v === 'string' || d?.kind !== 'num') return String(v);
   const text = /[$€£]/.test(d.unit) && !Number.isInteger(v) ? v.toFixed(2) : String(v);
   if (/[$€£]/.test(d.unit)) return v < 0 ? `-${d.unit}${text.slice(1)}` : d.unit + text;

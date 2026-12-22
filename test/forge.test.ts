@@ -173,6 +173,7 @@ it('shows words as they were typed and asks about the first rules first', async 
   const v = await checkIssue('SHOP-1', SITE);
   expect(v.findings[0]).toMatchObject({ headline: 'Is shipping free or $25? Two rules disagree.', ruleIds: ['R1', 'R4'] });
   expect(v.findings[0]!.caseText).toContain('destination: Alaska');
+  expect(v.tests.some((t) => t.caseText.endsWith('destination: not Alaska or Hawaii'))).toBe(true);
   expect(checkText('If country is US, currency is USD\nIf country is us, currency is EUR').findings[0]).toMatchObject({ headline: 'Is currency USD or EUR? Two rules disagree.', caseText: 'country: US' });
 });
 
