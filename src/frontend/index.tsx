@@ -11,6 +11,7 @@ type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 type Finding = View['findings'][number];
 
 const card = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.200' });
+const full = xcss({ width: '100%' });
 
 async function call<T>(name: string, payload?: Record<string, unknown>): Promise<Reply<T>> {
   try { return (await invoke(name, payload)) as Reply<T>; } catch { return { ok: false, error: 'Jira did not answer. Try again.' }; }
@@ -142,6 +143,7 @@ function Draft() {
   const [busy, setBusy] = useState(false);
   const run = async () => { setBusy(true); setResult(await call<View>('checkText', { text })); setBusy(false); };
   return (
+    <Box xcss={full}>
     <Stack space="space.200">
       <Stack space="space.050">
         <Label labelFor="draft">Rules, one per line</Label>
@@ -151,6 +153,7 @@ function Draft() {
       {result && !result.ok ? <SectionMessage appearance="error"><Text>{result.error}</Text></SectionMessage> : null}
       {result?.ok ? <><Summary v={result.data} /><Findings v={result.data} busy={busy} />{result.data.rules.length ? <Tests v={result.data} /> : null}</> : null}
     </Stack>
+    </Box>
   );
 }
 
