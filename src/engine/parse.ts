@@ -7,6 +7,9 @@ const MAX_LINES = 2000;
 
 class ReadError extends Error {}
 
+/** A comparison with a number, such as "over $100". Prose that contains one is probably a rule. */
+const LIMIT = /(?:>=|≥|<=|≤|>|<|\b(?:over|above|more than|greater than|under|below|less than|fewer than|up to|exceeds?|exceeding))\s*[$€£]?\d/i;
+
 const NUM = String.raw`[$€£]?\s?-?\d+(?:\.\d+)?(?:\s?%|\s?[a-z]+(?:\s[a-z]+)?)?`;
 const OPS: [RegExp, NumOp][] = [
   [/^(?:>=|≥|at least|no less than|not less than|a minimum of)$/, '>='],
@@ -86,6 +89,7 @@ class Reader {
 
   atom(raw: string): Expr | null {
     const s = clean(raw);
+    if (/\d\s?[ap]\.?m\b/i.test(s)) throw new ReadError('times of day are not supported yet');
     let m = new RegExp(`^(.+?) (?:is |are )?(?:between|from) (${NUM}) ~ (${NUM})$`, 'i').exec(s);
     if (m) {
       const attr = name(m[1]!), lo = parseNum(m[2]!), hi = parseNum(m[3]!);
@@ -134,7 +138,7 @@ class Reader {
       .replace(new RegExp(`\\b(between|from) (${NUM}?) (?:and|to) `, 'gi'), '$1 $2 ~ ')
       .replace(/\b(?:is |are )?([$€£]?\s?-?\d+(?:\.\d+)?(?:\s?%|\s[a-z]+)?) or (?:more|above|over|higher|greater|later)\b/gi, 'is at least $1')
       .replace(/\b(?:is |are )?([$€£]?\s?-?\d+(?:\.\d+)?(?:\s?%|\s[a-z]+)?) or (?:less|below|under|lower|fewer|earlier)\b/gi, 'is at most $1');
-    const tokens = s.split(/\s*(,\s*(?:and|or)\s|,|\sand\s|\sor\s)\s*/i);
+    const tokens = s.replace(/\b(?:is |are )?([$€£]?\d+(?:\.\d+)?)\+(?=\s|,|$)/g, 'is at least $1').split(/\s*(,\s*(?:and|or)\s|,|\sand\s|\sor\s)\s*/i);
     const groups: Expr[][] = [[]];
     let sawAnd = false;
     for (let i = 0; i < tokens.length; i += 2) {
@@ -174,6 +178,17 @@ function outcomes(raw: string, r: Reader): { field: string; value: string }[] {
   return result;
 }
 
+/** Rewrites common ways of saying the same thing into the forms the reader knows. */
+function normalise(s: string): string {
+  return s
+    .replace(/[’‘]/g, "'")
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/([$€£]|(?<!\b(?:is|are|be) )(?<![\w.$€£]))(\d+(?:\.\d+)?)k\b/gi, (_, sign: string, n: string) => sign + round(Number(n) * 1000))
+    .replace(/\b(?:(?:greater|more|higher) than or equal(?:s)? to|equal to or (?:greater|more|higher) than)\b/gi, 'at least')
+    .replace(/\b(?:(?:less|fewer|lower) than or equal(?:s)? to|equal to or (?:less|fewer|lower) than)\b/gi, 'at most')
+    .replace(/\b(is|are|was)n't\b/gi, '$1 not');
+}
+
 type Line =
   | { type: 'rule'; label?: number; when: Expr | null; outcomes: Rule['outcomes'] }
   | { type: 'override'; winner: number; loser: number }
@@ -182,13 +197,13 @@ type Line =
 
 function readLine(text: string, r: Reader): Line {
   const label = /^(?:rule|ac)\s*#?(\d+)\s*[:.)-]\s*/i.exec(text);
-  const body = text.slice(label?.[0].length ?? 0).replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[.;]\s*$/, '').trim();
+  const body = normalise(text.slice(label?.[0].length ?? 0)).replace(/[.;]\s*$/, '').trim();
   const tag = label ? Number(label[1]) : undefined;
 
   let m = /^rule\s*#?(\d+) (?:overrides|wins over|beats|takes precedence over|takes priority over) rule\s*#?(\d+)$/i.exec(body);
   if (m) return { type: 'override', winner: Number(m[1]), loser: Number(m[2]) };
 
-  m = /^(?:otherwise|in all other cases|in any other case|by default)[,:]?\s+(.+)$/i.exec(body);
+  m = /^(?:otherwise|else(?! if\b)|in all other cases|in any other case|by default)[,:]?\s+(.+)$/i.exec(body);
   if (m) return { type: 'rule', label: tag, when: null, outcomes: outcomes(m[1]!, r) };
 
   m = /^(?:if|when)\s+(.+)$/i.exec(body);
@@ -224,7 +239,7 @@ function readLine(text: string, r: Reader): Line {
   m = /^(.+?),?\s+(?:if|when)\s+(.+)$/i.exec(body);
   if (m) return { type: 'rule', label: tag, outcomes: outcomes(m[1]!, r), when: r.condition(m[2]!) };
 
-  if (/\b(?:unless|must|only if|always|never|at least|at most|no more than|required|not allowed|except)\b/i.test(body)) {
+  if (/\b(?:unless|must|only if|always|never|at least|at most|no more than|requires?|required|not allowed|except|else if)\b/i.test(body) || LIMIT.test(body)) {
     throw new ReadError('looks like a rule; start it with "If" and end it with "<something> is <value>"');
   }
   return { type: 'prose' };

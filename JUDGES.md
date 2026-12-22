@@ -12,6 +12,22 @@ Open the installation link from the submission, pick your Atlassian site, and in
 
 You should see 4 open questions: three contradictions and one case nobody decided, each with a concrete example.
 
+Now replace the text with rules from another field, to see that nothing is tied to shipping:
+
+```
+If refund is requested within 30 days, then refund is approved
+If item is damaged, then refund is approved
+If item is on sale, then refund is rejected
+```
+
+```
+If expense amount is greater than or equal to $5,000, then approver is CFO
+If expense amount is greater than $1,000, then approver is Director
+If expense amount is less than $1,000, then approver is Manager
+```
+
+The expense rules give two questions: $5,000 and up has two approvers, and exactly $1,000 has none. Your own rules work too, one per line.
+
 ## 3. The full flow: a ticket against a Confluence policy
 
 1. In Confluence, publish a page called `Shipping policy` containing this line:

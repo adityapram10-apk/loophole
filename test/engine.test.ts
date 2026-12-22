@@ -16,10 +16,41 @@ describe('reading rules', () => {
     ['If age is 12 or under, access is denied', { attr: 'age', op: '<=', value: 12 }],
     ['Rule 4: If cart weight is less than 20 kg, carrier is post.', { attr: 'cart weight', op: '<', value: 20 }],
     ['If account age exceeds 30 days, trust is high', { attr: 'account age', op: '>', value: 30 }],
+    ['If total is greater than or equal to $200, then discount is 15%', { attr: 'total', op: '>=', value: 200 }],
+    ['If total is equal to or greater than 500, then tier is gold', { attr: 'total', op: '>=', value: 500 }],
+    ['If total is less than or equal to 1,000, then tier is silver', { attr: 'total', op: '<=', value: 1000 }],
+    ['If customer age is 65+, then fare is reduced', { attr: 'customer age', op: '>=', value: 65 }],
+    ['If loan amount > 50k then review is manual', { attr: 'loan amount', op: '>', value: 50000 }],
+    ['If loan amount is over $1.5k, review is manual', { attr: 'loan amount', op: '>', value: 1500 }],
   ])('%s', (line, want) => {
     const set = read(line);
     expect(set.unread).toEqual([]);
     expect(set.rules[0]!.when).toMatchObject({ kind: 'num', ...want });
+  });
+
+  it('reads "else" and "isn\'t"', () => {
+    const { set } = run("If user isn't verified, then withdrawal is blocked\nELSE withdrawal = allowed");
+    expect(set.unread).toEqual([]);
+    expect(set.rules[0]!.when).toMatchObject({ attr: 'user', values: ['verified'], negated: true });
+    expect(set.rules[1]!.when).toBeNull();
+  });
+  it('leaves words such as 4K and 18+ alone when they are values', () => {
+    const set = read('If screen is 4K, then rating is 18+');
+    expect(set.rules[0]!.when).toMatchObject({ attr: 'screen', value: 4 });
+    expect(set.rules[0]!.outcomes[0]!.value).toBe('18+');
+  });
+  it.each([
+    'Orders over $100 ship free',
+    'Expenses under $1,000 require manager approval',
+    'Free shipping on orders over $100',
+    'If order is placed before 2pm, then delivery is same day',
+    'Else if country is US, shipping is $5',
+  ])('never skips a likely rule in silence: %s', (text) => {
+    const set = read(text);
+    expect([set.rules.length, set.unread.length]).toEqual([0, 1]);
+  });
+  it.each(['We shipped version 3 last week.', 'See the over-the-counter list for 2027.', 'The team meets on Monday.'])('ignores plain prose: %s', (text) => {
+    expect(read(text).unread).toEqual([]);
   });
 
   it('reads lists of values', () => {

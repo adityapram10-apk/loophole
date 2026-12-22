@@ -77,6 +77,14 @@ function NotChecked({ v }: { v: View }) {
 }
 
 function Summary({ v }: { v: View }) {
+  if (!v.rules.length) {
+    return (
+      <Stack space="space.050">
+        <Heading size="medium">No rules could be read</Heading>
+        <Text color="color.text.subtle">Nothing was checked. Write each rule as: If order total is over $100, then shipping is free</Text>
+      </Stack>
+    );
+  }
   const open = v.findings.filter(isOpen).length, partial = v.unread.length + v.notRead.length + v.skipped.length > 0;
   return (
     <Stack space="space.050">
@@ -141,7 +149,7 @@ function Draft() {
       </Stack>
       <ButtonGroup><LoadingButton appearance="primary" isLoading={busy} onClick={run}>Check these rules</LoadingButton></ButtonGroup>
       {result && !result.ok ? <SectionMessage appearance="error"><Text>{result.error}</Text></SectionMessage> : null}
-      {result?.ok ? <><Summary v={result.data} /><Findings v={result.data} busy={busy} /><Tests v={result.data} /></> : null}
+      {result?.ok ? <><Summary v={result.data} /><Findings v={result.data} busy={busy} />{result.data.rules.length ? <Tests v={result.data} /> : null}</> : null}
     </Stack>
   );
 }

@@ -2,6 +2,10 @@
 
 **Find the loophole in your spec before your code does.**
 
+![Loophole panel on a Jira work item, showing four open questions](docs/panel.jpg)
+
+[Watch the two-minute demo](https://youtu.be/Vwbztda3AyU) · [Test it in five minutes](JUDGES.md)
+
 Loophole is an Atlassian Forge app. It reads the business rules written on a Jira work item, its linked work items and its linked Confluence pages, and finds every case where two rules contradict each other or where nobody decided the answer. Each finding comes with a concrete case that proves it.
 
 Take these four rules, which look fine:
@@ -19,6 +23,8 @@ Loophole reports:
 - A $100 order: nobody decided. The rules say "over" and "under", never "exactly".
 
 Someone picks the answer in the panel, and Loophole writes the boundary test cases.
+
+![Boundary test cases, with undecided cases marked](docs/test-cases.jpg)
 
 ## What is in it
 
@@ -61,7 +67,9 @@ Everything is read as the current user, so Loophole shows only what that person 
 - `Rule 2 overrides rule 1` settles a conflict in writing
 - A table is read as rules when its first column starts with "If" or its last with "Then"
 
-Brackets are not supported, and English is the only language it reads.
+Comparisons can be written as words or symbols: `over`, `at least`, `greater than or equal to`, `>=`, `50 or more`, `65+`, `50k`.
+
+Brackets and times of day are not supported, and English is the only language it reads.
 
 ## Develop
 
